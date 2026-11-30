@@ -12,7 +12,8 @@ const currentPath = Astro.url.pathname;
 <header class="site-header">
   <div class="header-inner">
     <a href="/" class="logo" aria-label="Melloware home">
-      <img src="/logos/svg/logo-no-background.svg" alt="Melloware" width="140" height="75" />
+      <img src="/logos/svg/melloware-mark.svg" alt="" width="44" height="44" />
+      <span class="wordmark">mello<span class="wordmark-accent">ware</span></span>
     </a>
     <nav aria-label="Main navigation">
       <ul>
@@ -57,9 +58,39 @@ const currentPath = Astro.url.pathname;
     flex-shrink: 0;
   }
 
+  .logo {
+    gap: 0.6rem;
+    text-decoration: none;
+  }
+
   .logo img {
-    height: 75px;
-    width: auto;
+    height: 44px;
+    width: 44px;
+    transition: transform 0.6s ease;
+  }
+
+  .logo:hover img {
+    transform: rotate(36deg);
+  }
+
+  .wordmark {
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    color: var(--text);
+  }
+
+  .wordmark-accent {
+    color: var(--accent);
+  }
+
+  @media (max-width: 520px) {
+    .wordmark { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .logo img { transition: none; }
   }
 
   nav ul {
