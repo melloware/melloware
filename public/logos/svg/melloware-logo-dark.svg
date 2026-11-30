@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 352 100" width="352" height="100" role="img" aria-label="Melloware">
+  <title>Melloware</title>
+  <defs>
+    <linearGradient id="mw-fill" x1="18" y1="10" x2="82" y2="90" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFC93C"/>
+      <stop offset="0.5" stop-color="#FF8C1A"/>
+      <stop offset="1" stop-color="#E5401E"/>
+    </linearGradient>
+    <mask id="mw-hole">
+      <rect width="100" height="100" fill="#fff"/>
+      <circle cx="50" cy="50" r="12.5" fill="#000"/>
+    </mask>
+  </defs>
+  <g mask="url(#mw-hole)">
+    <path d="M42.62 13.74 L42.91 2.53 A48 48 0 0 1 57.09 2.53 L57.38 13.74 A37 37 0 0 1 65.34 16.33 L65.34 16.33 L72.16 7.42 A48 48 0 0 1 83.64 15.76 L77.28 25.00 A37 37 0 0 1 82.20 31.78 L82.20 31.78 L92.96 28.58 A48 48 0 0 1 97.34 42.08 L86.76 45.81 A37 37 0 0 1 86.76 54.19 L86.76 54.19 L97.34 57.92 A48 48 0 0 1 92.96 71.42 L82.20 68.22 A37 37 0 0 1 77.28 75.00 L77.28 75.00 L83.64 84.24 A48 48 0 0 1 72.16 92.58 L65.34 83.67 A37 37 0 0 1 57.38 86.26 L57.38 86.26 L57.09 97.47 A48 48 0 0 1 42.91 97.47 L42.62 86.26 A37 37 0 0 1 34.66 83.67 L34.66 83.67 L27.84 92.58 A48 48 0 0 1 16.36 84.24 L22.72 75.00 A37 37 0 0 1 17.80 68.22 L17.80 68.22 L7.04 71.42 A48 48 0 0 1 2.66 57.92 L13.24 54.19 A37 37 0 0 1 13.24 45.81 L13.24 45.81 L2.66 42.08 A48 48 0 0 1 7.04 28.58 L17.80 31.78 A37 37 0 0 1 22.72 25.00 L22.72 25.00 L16.36 15.76 A48 48 0 0 1 27.84 7.42 L34.66 16.33 A37 37 0 0 1 42.62 13.74 Z" fill="url(#mw-fill)" stroke="url(#mw-fill)" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="50" cy="50" r="18.5" fill="#B91C1C" fill-opacity="0.22"/>
+  </g>
+  <g font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif">
+    <text x="114" y="60" font-size="50" font-weight="800" letter-spacing="-1.5" class="mw-text" fill="#F4F4F5">mello<tspan class="mw-accent" fill="#FB923C">ware</tspan></text>
+    <text x="116" y="85" font-size="13" font-weight="600" letter-spacing="3.2" class="mw-tag" fill="#A1A1AA">OPEN SOURCE CHAMPION</text>
+  </g>
+</svg>

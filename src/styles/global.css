@@ -1,4 +1,10 @@
 :root {
+  /* Brand palette (from the Melloware gear) */
+  --brand-yellow: #ffd43b;
+  --brand-orange: #ff9b1f;
+  --brand-red: #e4381e;
+  --brand-gradient: linear-gradient(135deg, var(--brand-yellow), var(--brand-orange) 50%, var(--brand-red));
+
   --bg: #fafafa;
   --bg-secondary: #f4f4f5;
   --text: #18181b;
@@ -13,13 +19,27 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #09090b;
-    --bg-secondary: #18181b;
-    --text: #f4f4f5;
-    --text-muted: #a1a1aa;
+    /* Navy palette to match the Melloware brand */
+    --bg: #0b1a30;
+    --bg-secondary: #13284a;
+    --text: #eef2f8;
+    --text-muted: #9fb0c8;
     --accent: #f97316;
     --accent-hover: #fb923c;
-    --border: #27272a;
+    --border: #1f3a63;
+  }
+
+  /* Shiki dual-theme: use the dark token colors on the navy background */
+  .astro-code,
+  .astro-code span {
+    color: var(--shiki-dark) !important;
+    font-style: var(--shiki-dark-font-style) !important;
+    font-weight: var(--shiki-dark-font-weight) !important;
+    text-decoration: var(--shiki-dark-text-decoration) !important;
+  }
+
+  .astro-code {
+    background-color: var(--bg-secondary) !important;
   }
 }
 
