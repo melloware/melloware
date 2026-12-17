@@ -61,16 +61,6 @@ artifact explicitly:
 </dependency>
 ```
 
-### Native image: less reflection from EL
-
-A native image only knows the reflection you register, and Expression Language uses reflection constantly. A few showcase
-pages called JDK methods straight from EL, such as `Class.getEnumConstants()` or `List.subList(4, 7)`. Those calls worked
-in JVM mode and failed in native. The fix is the same every time: put a getter on the backing bean and call that instead.
-I also had to register MyFaces' `ApplicationWrapper` for reflection, because `web.xml` reads
-`facesContext.application.projectStage`.
-
-After those fixes, all 316 menu pages render without errors in the native build.
-
 ### Use Mandrel for native builds
 
 The Quarkus 4.0.2 native build calls a GraalVM API that Oracle GraalVM 25.0.4 does not have yet. Mandrel 25.0.5.1 builds
