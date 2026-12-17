@@ -36,7 +36,14 @@ native image details.
 
 ## Upgrade Notes for Quarkus 4
 
-If you run Faces on Quarkus 3 today, here is what I ran into, so you don't have to.
+If you run Faces on Quarkus 3 today, start with the Quarkus update tool. It bumps the platform version in your `pom.xml`
+and runs the automated migration recipes for Quarkus 4:
+
+```bash
+./mvnw io.quarkus.platform:quarkus-maven-plugin:4.0.1:update -N -Dstream=4.0
+```
+
+Then here is what I ran into after that, so you don't have to.
 
 ### Brotli is no longer bundled
 
