@@ -1,0 +1,149 @@
+---
+title: "Quarkus Faces on Quarkus 4: 100ms Startups and Top Lighthouse Scores"
+date: 2026-12-17
+description: "Quarkus Faces moves to Quarkus 4, PrimeFaces 17 and UBI 10: server-side rendered Jakarta Faces now starts in 100ms and scores 97/100/100/100 on Lighthouse."
+tags:
+  - Quarkus
+  - JSF
+  - Faces
+  - PrimeFaces
+  - Performance
+banner: ./landing.png
+---
+
+People still tell me that Jakarta Faces is slow, heavy and stuck in 2010. So here is my answer:
+[Quarkus Faces](https://github.com/melloware/quarkus-faces), the full PrimeFaces Showcase with more than 300 pages of
+server-side rendered Java, now runs on **Quarkus 4**. As a native executable it **starts in 100 milliseconds**, and its
+landing page scores **97 / 100 / 100 / 100** on Google Lighthouse.
+
+You can try it yourself: [quarkus-faces-melloware-8a6a34c1.koyeb.app](https://quarkus-faces-melloware-8a6a34c1.koyeb.app/).
+
+## What Changed
+
+The upgrade happened over the first half of December, and it touched every layer of the stack:
+
+| Component | Before | After |
+|---|---|---|
+| Quarkus | 3.40.2 | **4.0.2** |
+| PrimeFaces | 16.0.3 | **17.0.0-M2** |
+| Quarkus PrimeFaces | 4.16.3 | **5.17.0-M2** |
+| Quarkus OmniFaces | 5.5.8 | **6.5.5.9** |
+| Native builder in CI | Oracle GraalVM | **Mandrel 25** |
+| Container images | UBI 8 / UBI 9 | **UBI 10** |
+
+The Java code needed very little: Quarkus 4 kept the programming model, and almost all the work was in the build and in
+native image details.
+
+## Upgrade Notes for Quarkus 4
+
+If you run Faces on Quarkus 3 today, start with the Quarkus update tool. It bumps the platform version in your `pom.xml`
+and runs the automated migration recipes for Quarkus 4:
+
+```bash
+./mvnw io.quarkus.platform:quarkus-maven-plugin:4.0.2:update -N -Dstream=4.0
+```
+
+Then here is what I ran into after that, so you don't have to.
+
+### Brotli is no longer bundled
+
+Quarkus 4 no longer ships [brotli4j](https://github.com/hyperxpro/Brotli4j). If `quarkus.http.compressors` contains `br`,
+startup fails until you add it yourself:
+
+```xml
+<dependency>
+    <groupId>com.aayushatharva.brotli4j</groupId>
+    <artifactId>brotli4j</artifactId>
+</dependency>
+```
+
+Watch out with native builds: brotli4j only pulls in the native library for the machine running Maven. Build a Linux
+container from Windows or macOS and you get a binary with no `libbrotli.so`, which fails at startup. Add the Linux
+artifact explicitly:
+
+```xml
+<dependency>
+    <groupId>com.aayushatharva.brotli4j</groupId>
+    <artifactId>native-linux-x86_64</artifactId>
+</dependency>
+```
+
+### Use Mandrel for native builds
+
+The Quarkus 4.0.2 native build calls a GraalVM API that Oracle GraalVM 25.0.4 does not have yet. Mandrel 25.0.5.1 builds
+it fine, and it is also what the Quarkus builder image uses, so CI now uses Mandrel too.
+
+### UBI 10 for builder and runtime together
+
+Quarkus 4 defaults to UBI 10 images (`ubi10-quarkus-mandrel-builder-image:jdk-25` and `ubi10/ubi-minimal:10.3`). Move
+the builder and the runtime image **together**: a binary linked against UBI 10's glibc does not start on UBI 9.
+
+## Starting in 100ms
+
+This is the part I like best. The deployed showcase is a GraalVM native executable built in Docker and running on
+[Koyeb](https://www.koyeb.com). With Quarkus 4, the whole Faces stack starts in **0.100 seconds**: MyFaces, PrimeFaces,
+OmniFaces, CDI and Undertow, plus all 152 PrimeFaces components of the showcase. That's fast enough to scale to zero and
+still answer the first request without a noticeable cold start.
+
+The new landing page (the banner at the top of this post) doesn't just claim it, it reports on itself. The stats bar shows
+the real startup time of the instance serving you, whether it's a native or JVM build, and the heap in use right now:
+**132.8 MB** when I took the screenshot, for a complete component library showcase.
+
+## Lighthouse Scores
+
+Fast startup is half the story. The other half is how fast a page reaches the browser. Server-side rendering has an
+advantage here: the HTML arrives complete, with no client-side framework to download, parse and hydrate before anything
+appears.
+
+![Lighthouse scores for the Quarkus Faces landing page: Performance 97, Accessibility 100, Best Practices 100, SEO 100](./lighthouse.png)
+
+| Category | Score |
+|---|---|
+| Performance | **97** |
+| Accessibility | **100** |
+| Best Practices | **100** |
+| SEO | **100** |
+
+Three perfect scores and a 97, for a page rendered by Java on the server. The good scores took more than raw speed, though. Here is what I changed on the landing page to get there:
+
+**Caching.** Resources are now cached in the browser for a year instead of 7 days, using MyFaces'
+`RESOURCE_MAX_TIME_EXPIRES`. That's only safe if every resource URL changes with each deploy. PrimeFaces and mvnpm
+resources already carry a version. For everything else, OmniFaces'
+[VersionedResourceHandler](https://showcase.omnifaces.org/resourcehandlers/VersionedResourceHandler) adds a `v=`
+parameter set to the application's start time:
+
+```xml
+<context-param>
+    <param-name>org.apache.myfaces.RESOURCE_MAX_TIME_EXPIRES</param-name>
+    <param-value>31536000000</param-value>
+</context-param>
+<context-param>
+    <param-name>org.omnifaces.VERSIONED_RESOURCE_HANDLER_VERSION</param-name>
+    <param-value>#{resourceVersion.version}</param-value>
+</context-param>
+```
+
+**Accessibility.** The menu toggles and burger icon are now real `<button>` elements with `aria-expanded` kept in sync.
+The content sits inside a `<main>` landmark.
+
+**SEO.** Both templates have a meta description, and `robots.txt` now lets crawlers fetch `/jakarta.faces.resource/`,
+because search engines need the CSS and JS to render the page.
+
+**Security headers.** Quarkus adds them with a few lines of configuration:
+
+```properties
+quarkus.http.header."Strict-Transport-Security".value=max-age=31536000; includeSubDomains
+quarkus.http.header."X-Frame-Options".value=SAMEORIGIN
+quarkus.http.header."X-Content-Type-Options".value=nosniff
+quarkus.http.header."Referrer-Policy".value=strict-origin-when-cross-origin
+quarkus.http.header."Cross-Origin-Opener-Policy".value=same-origin
+```
+
+## Faces Isn't Slow
+
+Jakarta Faces was never really the bottleneck. Slow startup and heavy app servers were. Quarkus fixes the startup, native
+images fix the memory footprint, and with some care for caching and markup, a server-side Java UI can beat a lot of
+modern JavaScript stacks on Lighthouse.
+
+All the code is on GitHub at [melloware/quarkus-faces](https://github.com/melloware/quarkus-faces). If you're running
+Faces on Quarkus 3, the upgrade is mostly a version bump and the notes above. Give it a try!
