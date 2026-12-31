@@ -1,0 +1,381 @@
+---
+title: "Cucumber Testing with PrimeFaces"
+date: 2026-12-31
+description: "How to test PrimeFaces pages with Gherkin scenarios, using Cucumber, JUnit and PrimeSelenium page objects."
+tags:
+  - PrimeFaces
+  - JSF
+  - Faces
+  - Cucumber
+  - Testing
+banner: ./report.png
+---
+
+[Cucumber](https://cucumber.io) lets you write tests as plain-English scenarios that a business analyst can read.
+[PrimeSelenium](https://github.com/primefaces/primefaces/tree/master/primefaces-selenium) is the PrimeFaces team's own
+Selenium library: it knows what a `CommandButton` or an `InputText` is, and it waits for ajax so you don't have to. They
+work very well together, but PrimeSelenium is built around JUnit Jupiter, so it takes one small piece of glue to connect them.
+
+In this post we'll test the [Ajax Validation](https://showcase.primefaces.org/ajax/validation.xhtml) page of the PrimeFaces
+Showcase. It's a small form with two required fields and a Save button, which makes it a good first example.
+
+![The Ajax Validation page of the PrimeFaces Showcase](./validation-page.png)
+
+You need Java 17+, Maven, and Chrome or Firefox.
+
+## The Scenarios
+
+Let's start with what we want to test. One scenario leaves the required fields empty, the other fills them in and saves.
+This goes in `src/test/resources/com/melloware/quarkusfaces/validation.feature`:
+
+```gherkin
+Feature: Ajax validation
+  As a visitor filling in the form
+  I want my input checked without a full page reload
+  So that I can fix mistakes straight away
+
+  Background:
+    Given I am on the ajax validation page
+
+  Scenario: Both names are required
+    When I press Save
+    Then these errors are shown
+      | Firstname: Validation Error: Value is required. |
+      | Lastname: Validation Error: Value is required.  |
+    And the "Firstname" field has the error "Firstname: Validation Error: Value is required."
+    And the "Lastname" field has the error "Lastname: Validation Error: Value is required."
+
+  Scenario: Saving with both names filled in
+    When I type "Ada" as the firstname
+    And I type "Lovelace" as the lastname
+    And I press Save
+    Then the message "Welcome Ada Lovelace" is shown
+```
+
+There are no element ids, CSS selectors or waits in there. Those belong in the Java code.
+
+## Maven Dependencies
+
+Import the JUnit and Cucumber BOMs so their modules stay in step:
+
+```xml
+<properties>
+    <maven.compiler.release>17</maven.compiler.release>
+    <junit.version>6.1.3</junit.version>
+    <cucumber.version>8.1.0</cucumber.version>
+    <jackson.version>3.3.1</jackson.version>
+    <primefaces-selenium.version>17.0.0-M3</primefaces-selenium.version>
+
+    <!-- Test settings, override with -D -->
+    <app.baseUrl>https://showcase.primefaces.org/</app.baseUrl>
+    <webdriver.browser>chrome</webdriver.browser>
+    <webdriver.headless>true</webdriver.headless>
+</properties>
+
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>org.junit</groupId>
+            <artifactId>junit-bom</artifactId>
+            <version>${junit.version}</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.cucumber</groupId>
+            <artifactId>cucumber-bom</artifactId>
+            <version>${cucumber.version}</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+
+<dependencies>
+    <dependency>
+        <groupId>org.primefaces</groupId>
+        <artifactId>primefaces-selenium-components</artifactId>
+        <version>${primefaces-selenium.version}</version>
+        <scope>test</scope>
+    </dependency>
+    <dependency>
+        <groupId>io.cucumber</groupId>
+        <artifactId>cucumber-java</artifactId>
+        <scope>test</scope>
+    </dependency>
+    <dependency>
+        <groupId>io.cucumber</groupId>
+        <artifactId>cucumber-junit-platform-engine</artifactId>
+        <scope>test</scope>
+    </dependency>
+    <dependency>
+        <groupId>org.junit.platform</groupId>
+        <artifactId>junit-platform-suite</artifactId>
+        <scope>test</scope>
+    </dependency>
+    <dependency>
+        <groupId>org.junit.jupiter</groupId>
+        <artifactId>junit-jupiter</artifactId>
+        <scope>test</scope>
+    </dependency>
+    <!-- Cucumber needs a JSON library to write its HTML and JSON reports -->
+    <dependency>
+        <groupId>tools.jackson.core</groupId>
+        <artifactId>jackson-databind</artifactId>
+        <version>${jackson.version}</version>
+        <scope>test</scope>
+    </dependency>
+</dependencies>
+```
+
+> **Watch the version:** `primefaces-selenium.version` must match the PrimeFaces major version of the site you're testing.
+> PrimeFaces 15 and 16 render `ui-*` CSS classes while 17 renders `p-*`, so a mismatch means components aren't found.
+
+The settings at the top are copied into a properties file by Maven, so turn on resource filtering. Surefire also passes
+`webdriver.headless` on as a system property, which PrimeSelenium uses to size the window:
+
+```xml
+<build>
+    <testResources>
+        <testResource>
+            <directory>src/test/resources</directory>
+            <filtering>true</filtering>
+        </testResource>
+    </testResources>
+    <plugins>
+        <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <version>3.7.0</version>
+            <configuration>
+                <systemPropertyVariables>
+                    <webdriver.headless>${webdriver.headless}</webdriver.headless>
+                </systemPropertyVariables>
+            </configuration>
+        </plugin>
+    </plugins>
+</build>
+```
+
+## Configuration
+
+PrimeSelenium reads `src/test/resources/primefaces-selenium/config.properties`:
+
+```properties
+deployment.baseUrl = ${app.baseUrl}
+
+webdriver.browser = ${webdriver.browser}
+webdriver.headless = ${webdriver.headless}
+
+# remote site: allow more time than the localhost defaults
+timeout.gui = 10
+timeout.ajax = 30
+timeout.http = 30
+timeout.documentLoad = 30
+```
+
+Cucumber reads `src/test/resources/junit-platform.properties`. The glue setting lists the packages where it looks for
+steps and hooks:
+
+```properties
+cucumber.glue=org.primefaces.cucumber, com.melloware.quarkusfaces
+cucumber.plugin=pretty, html:target/cucumber-report.html, json:target/cucumber-report.json
+cucumber.publish.quiet=true
+```
+
+And a small JUnit suite makes `mvn test` pick up the feature files:
+
+```java
+@Suite
+@IncludeEngines("cucumber")
+@SelectPackages("com.melloware.quarkusfaces")
+public class RunCucumberTest {
+}
+```
+
+## The Glue: Opening the Browser
+
+This is the piece that makes it all work. PrimeSelenium normally opens and closes the browser with JUnit Jupiter extensions
+(that's what `AbstractPrimePageTest` does for you), but those **don't run under the Cucumber engine**. Two Cucumber hooks do
+the same job, and give every scenario a fresh browser:
+
+```java
+package org.primefaces.cucumber;
+
+public class WebDriverHooks {
+
+    private static final Duration PAGE_LOAD_TIMEOUT = Duration.ofSeconds(15);
+
+    @Before
+    public void openBrowser() {
+        // Selenium waits up to 5 minutes for a page by default, so a stalled server would hang the run
+        WebDriverProvider.get(true).manage().timeouts().pageLoadTimeout(PAGE_LOAD_TIMEOUT);
+    }
+
+    @After
+    public void closeBrowser(Scenario scenario) {
+        WebDriver driver = WebDriverProvider.get();
+        if (driver == null) {
+            return;
+        }
+        try {
+            if (scenario.isFailed()) {
+                scenario.attach(((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES), "image/png", "screenshot");
+            }
+        }
+        finally {
+            WebDriverProvider.set(null);
+            driver.quit();
+        }
+    }
+}
+```
+
+Import `@Before` and `@After` from `io.cucumber.java`, not from JUnit. As a bonus, failed scenarios get a screenshot in the
+report. Nothing in this class knows about the page under test, so you can copy it into your own project as is.
+
+## The Page Object
+
+The page object maps the page to PrimeSelenium components. This is the only place that knows the ids:
+
+```java
+public class ValidationPage extends AbstractPrimePage {
+
+    @FindBy(id = "form:msgs")
+    private Messages messages;
+
+    @FindBy(id = "form:firstname")
+    private InputText firstname;
+
+    @FindBy(id = "form:lastname")
+    private InputText lastname;
+
+    @FindBy(id = "form:msgFirstname")
+    private Message firstnameMessage;
+
+    @FindBy(id = "form:msgLastname")
+    private Message lastnameMessage;
+
+    @FindBy(id = "form:btnSave")
+    private CommandButton save;
+
+    @Override
+    public String getLocation() {
+        return "ajax/validation.xhtml";
+    }
+
+    public Messages getMessages() {
+        return messages;
+    }
+
+    public Message getFieldMessage(String label) {
+        return switch (label) {
+            case "Firstname" -> firstnameMessage;
+            case "Lastname" -> lastnameMessage;
+            default -> throw new IllegalArgumentException("No field '" + label + "'");
+        };
+    }
+
+    public void typeFirstname(String text) {
+        firstname.type(text);
+    }
+
+    public void typeLastname(String text) {
+        // validated by the server on every keyup, which InputText#type does not wait for
+        PrimeSelenium.guardAjax(lastname.getInput()).sendKeys(text);
+    }
+
+    public void save() {
+        save.click();
+    }
+}
+```
+
+`save.click()` has no wait after it because `CommandButton` sees that the button is ajax and waits for the response. The
+lastname field is the exception: it has a `p:ajax event="keyup"`, so we wrap it in `PrimeSelenium.guardAjax()` to wait for the
+server ourselves.
+
+## The Steps
+
+The step definitions connect the Gherkin to the page object. Cucumber creates a new instance of this class for each scenario,
+so it's safe to keep the page in a field:
+
+```java
+public class ValidationSteps {
+
+    private ValidationPage page;
+
+    @Given("I am on the ajax validation page")
+    public void openPage() {
+        page = PrimeSelenium.goTo(ValidationPage.class);
+        assertTrue(page.isAt(), "The page did not load");
+    }
+
+    @When("I type {string} as the firstname")
+    public void typeFirstname(String text) {
+        page.typeFirstname(text);
+    }
+
+    @When("I type {string} as the lastname")
+    public void typeLastname(String text) {
+        page.typeLastname(text);
+    }
+
+    @When("I press Save")
+    public void save() {
+        page.save();
+    }
+
+    @Then("these errors are shown")
+    public void errorsShown(List<String> errors) {
+        assertMessages(Severity.ERROR, errors);
+    }
+
+    @Then("the message {string} is shown")
+    public void messageShown(String message) {
+        assertMessages(Severity.INFO, List.of(message));
+    }
+
+    @Then("the {string} field has the error {string}")
+    public void fieldHasError(String label, String error) {
+        assertEquals(error, page.getFieldMessage(label).getIconError().getDomAttribute("title"));
+    }
+
+    private void assertMessages(Severity severity, List<String> summaries) {
+        List<Msg> messages = page.getMessages().getAllMessages();
+        assertEquals(summaries, messages.stream().map(Msg::getSummary).toList());
+        assertTrue(messages.stream().allMatch(message -> message.getSeverity() == severity),
+                () -> "Expected only " + severity + ": " + messages);
+    }
+}
+```
+
+The table under `Then these errors are shown` arrives as a plain `List<String>`, and PrimeSelenium's `Messages` component
+returns each message with its summary and severity, so there's no HTML to pick apart.
+
+## Running It
+
+```bash
+mvn clean test
+mvn clean test -Dwebdriver.headless=false               # watch the browser
+mvn clean test -Dwebdriver.browser=firefox
+mvn clean test -Dapp.baseUrl=http://localhost:8080/     # another environment
+```
+
+```
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+```
+
+Cucumber writes a readable report to `target/cucumber-report.html`, which is the banner at the top of this post.
+
+One last tip: the scenarios check the English validation messages, so the browser's preferred language must be English.
+
+## Use It In Your Own App
+
+1. Copy the Maven setup, the two properties files and `WebDriverHooks`.
+2. Point `app.baseUrl` at your application, and match `primefaces-selenium.version` to your PrimeFaces version.
+3. Write a page object for each page, using the PrimeSelenium components.
+4. Write your scenarios, and keep the ids and waits out of them.
+
+After the first page, most of the work is writing Gherkin. Give it a try on your own PrimeFaces application!
